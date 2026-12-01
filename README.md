@@ -2,7 +2,7 @@
 
 An interactive Tableau dashboard that shows where heart disease deaths are highest in the U.S. and which population groups carry the greatest burden, built for public health leaders who need to decide where to target interventions.
 
-**[Open the live interactive dashboard](https://kiran-portfolio.vercel.app/heart-disease.html)** (web version, no Tableau needed; source in [`web-dashboard/`](web-dashboard/index.html)) · [Portfolio case study](https://kiran-portfolio.vercel.app/#heart)
+**[Open the live interactive dashboard](https://kirankuchekar.vercel.app/heart-disease.html)** (web version, no Tableau needed; source in [`web-dashboard/`](web-dashboard/index.html)) · [Portfolio case study](https://kirankuchekar.vercel.app/#heart)
 
 **Tools:** Tableau (parameters, filters, filled map, grouped bar chart, ranked dot plot), Python (pandas, matplotlib) for validation
 **Data:** CDC Interactive Atlas of Heart Disease and Stroke, National Vital Statistics System (NVSS), 2020. Adults 35+, age-adjusted 3-year average deaths per 100,000. 78,792 rows covering the nation, 50 states, DC, 5 territories and 3,000+ counties, by sex and race/ethnicity.
