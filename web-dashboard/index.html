@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heart Disease Mortality Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: public-health graphics desk; clinical, calm, exact.
+   IDEA: a state health atlas page: map, ranking and comparison read together.
+   PICTURE: tile-grid U.S. map in one red ramp, ranked dot plot beside it.
+   COLOUR and TYPE: warm ivory / deep forest, a yellow-to-red sequential ramp for rates, emerald and amber for male and female; Inter.
+   LAYOUT: finding as title, filters in one row, key figures, map + ranking, then sex comparison and notes. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbf8f2,#10211c);--card:light-dark(#ffffff,#162a24);--ink:light-dark(#17302a,#eef3ef);--ink2:light-dark(#566962,#a9bab3);
+--line:light-dark(#e8e2d6,#24413a);--empty:light-dark(#ece7dc,#1f3630);--male:light-dark(#0f8a6a,#33b088);--fem:light-dark(#ee8a2a,#de7a2e);
+--accent:light-dark(#c63d24,#f07a55);--good:light-dark(#0f8a6a,#33b088);--chip:light-dark(#f1ece2,#1d332d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3.5vw,48px) max(4vw,16px)}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.08;margin:0 0 10px;text-wrap:balance;font-weight:800;letter-spacing:-.01em}
+.dek{color:var(--ink2);margin:0 0 22px;max-width:70ch}
+.controls{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;padding:14px 0;border-block:1px solid var(--line);margin-bottom:20px}
+.controls label{font-size:13px;color:var(--ink2);display:block;margin-bottom:6px}
+.seg{display:inline-flex;background:var(--chip);border-radius:10px;padding:3px}
+.seg button{font:600 15px Inter,sans-serif;border:0;background:none;color:var(--ink2);padding:10px 16px;border-radius:8px;cursor:pointer;min-height:44px}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(23,48,42,.18)}
+select{font:500 16px Inter,sans-serif;color:var(--ink);background:var(--chip);border:0;border-radius:10px;padding:11px 14px;min-height:44px;max-width:100%}
+button:focus-visible,select:focus-visible{outline:2px solid var(--male);outline-offset:2px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:22px}
+.kpi{padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px;position:relative;overflow:hidden}.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c,var(--ink2))}.kpi:nth-child(1){--c:var(--fem)}.kpi:nth-child(2){--c:var(--accent)}.kpi:nth-child(3){--c:var(--good)}.kpi:nth-child(4){--c:#f2b53a}.kpi b{display:block;font-size:clamp(24px,3vw,34px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--ink2)}
+.grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:28px}
+h2{font-size:18px;margin:0 0 4px;font-weight:700}.sub{font-size:13px;color:var(--ink2);margin:0 0 12px}
+.fig{position:relative}.fig>svg{display:block;width:100%;height:100%}
+#map{aspect-ratio:12/8.4}
+.legend{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);margin-top:8px}
+.legend i{display:block;width:180px;height:10px;border-radius:3px}
+#rank{height:760px}#sex{height:340px}
+.tip{position:fixed;pointer-events:none;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;box-shadow:0 6px 18px rgba(23,48,42,.18);opacity:0;transition:opacity .12s;z-index:9;min-width:150px}
+.tip strong{font-size:16px}.tip .k{display:inline-block;width:12px;height:2px;vertical-align:middle;margin-right:6px}
+.notes{margin-top:30px;border-top:1px solid var(--line);padding-top:18px;font-size:14px;color:var(--ink2)}
+.notes summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:44px;display:flex;align-items:center}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto;max-height:420px}
+.foot{font-size:13px;color:var(--ink2);margin-top:18px}
+.fade{animation:f .5s ease both}@keyframes f{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.fade{animation:none}}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}#rank{height:780px}}
+@media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.seg button{padding:10px 12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1 id="title">Heart disease death rates in the South are twice those in the upper Midwest</h1>
+<p class="dek">Age-adjusted heart disease deaths per 100,000 adults aged 35 and older, by state, sex and race/ethnicity, 2020. Use the controls to see where the burden is highest for each group.</p>
+
+<div class="controls" role="group" aria-label="Filters">
+  <div><label id="sexl">Sex</label><div class="seg" role="group" aria-labelledby="sexl" id="sexseg"></div></div>
+  <div><label for="race">Race/ethnicity</label><select id="race"></select></div>
+</div>
+
+<div class="kpis fade" id="kpis"></div>
+
+<div class="grid">
+  <section>
+    <h2 id="mapt">Death rate by state</h2>
+    <p class="sub">Darker states have higher rates. Gray means the CDC suppressed the rate (too few deaths to report).</p>
+    <div class="fig" id="map"><svg></svg></div>
+    <div class="legend"><span id="lmin"></span><i id="lbar"></i><span id="lmax"></span><span>deaths per 100,000</span></div>
+    <h2 style="margin-top:30px">Men vs. women in the 12 highest-rate states</h2>
+    <p class="sub" id="sext"></p>
+    <div class="fig" id="sex"><svg></svg></div>
+  </section>
+  <section>
+    <h2>States ranked</h2>
+    <p class="sub" id="rankt"></p>
+    <div class="fig" id="rank"><svg></svg></div>
+  </section>
+</div>
+
+
+<details class="notes">
+  <summary>Data table and methodology</summary>
+  <p>Source: CDC Interactive Atlas of Heart Disease and Stroke, National Vital Statistics System (NVSS), 2020. Rates are age-adjusted, 3-year averages per 100,000 adults aged 35+. Of 78,792 rows in the extract, 44,362 are suppressed by the CDC for insufficient data; they are shown as missing, never filled with a substitute value. Rankings cover the 50 states and DC; territories are excluded. Rates are averaged, never summed.</p>
+  <div class="scroll"><table id="tbl"></table></div>
+</details>
+<p class="foot">Built by Kiran Kuchekar, Healthcare Data Analyst. Recreated from her Tableau dashboard with corrected data handling.</p>
+</div>
+<div class="tip" id="tip" role="status"></div>
+
+<script>
+{
+const D = {"states":{"PA":{"Male":{"Black":616.0,"Asian":188.5,"Hispanic":256.0,"Overall":436.5,"More than one race":87.8,"White":434.0,"American Indian or Alaska Native":132.0},"Female":{"White":263.8,"Overall":267.2,"More than one race":66.0,"Hispanic":154.0,"American Indian or Alaska Native":107.4,"Asian":130.0,"Black":368.0},"Overall":{"Hispanic":200.3,"American Indian or Alaska Native":120.3,"More than one race":76.9,"Black":470.6,"Asian":156.7,"Overall":341.7,"White":339.0}},"CA":{"Overall":{"Hispanic":229.5,"Black":435.5,"More than one race":179.4,"Asian":168.8,"Overall":277.4,"American Indian or Alaska Native":323.4,"White":313.7,"Native Hawaiian or Other Pacific Islander":407.9},"Female":{"American Indian or Alaska Native":252.7,"Asian":129.9,"Overall":210.8,"Native Hawaiian or Other Pacific Islander":305.9,"White":237.7,"Hispanic":175.7,"Black":333.2,"More than one race":136.5},"Male":{"More than one race":230.1,"Hispanic":295.6,"Overall":357.8,"Native Hawaiian or Other Pacific Islander":516.4,"Asian":218.5,"White":402.8,"American Indian or Alaska Native":401.8,"Black":561.6}},"IA":{"Overall":{"Asian":190.6,"Black":461.9,"Overall":342.9,"White":347.0,"Hispanic":152.2,"American Indian or Alaska Native":235.9},"Female":{"Hispanic":131.5,"Overall":264.1,"Black":365.1,"Asian":152.6,"White":266.1},"Male":{"Hispanic":169.6,"Black":565.0,"Asian":255.4,"White":445.6,"Overall":438.5}},"HI":{"Female":{"More than one race":291.8,"Overall":162.2,"Native Hawaiian or Other Pacific Islander":190.4,"Hispanic":353.8,"Asian":120.6,"White":169.9},"Male":{"Overall":327.9,"Asian":257.2,"Hispanic":528.6,"Black":377.6,"Native Hawaiian or Other Pacific Islander":323.2,"More than one race":505.9,"White":334.2},"Overall":{"Black":257.5,"White":252.9,"Overall":238.7,"Hispanic":434.8,"Native Hawaiian or Other Pacific Islander":257.6,"More than one race":395.5,"Asian":178.3}},"RI":{"Female":{"White":248.1,"Asian":144.9,"Black":193.6,"Hispanic":127.7,"Overall":236.6},"Overall":{"Hispanic":144.5,"Overall":303.0,"White":319.5,"Asian":176.8,"Black":233.6},"Male":{"White":416.5,"Overall":391.7,"Black":275.6,"Hispanic":160.6,"Asian":210.7}},"GA":{"Female":{"Hispanic":111.4,"White":285.0,"Overall":282.2,"More than one race":26.3,"Asian":118.1,"Black":319.2},"Male":{"Hispanic":170.1,"Overall":450.8,"More than one race":58.0,"Asian":189.8,"Black":502.4,"White":462.9},"Overall":{"Native Hawaiian or Other Pacific Islander":409.5,"Overall":357.2,"Hispanic":139.2,"Black":395.7,"American Indian or Alaska Native":77.1,"White":366.1,"Asian":151.1,"More than one race":39.8}},"FL":{"Male":{"More than one race":162.6,"American Indian or Alaska Native":139.6,"White":370.7,"Hispanic":295.0,"Overall":356.6,"Black":437.1,"Asian":185.0},"Overall":{"More than one race":130.2,"Hispanic":224.9,"Overall":280.1,"White":291.1,"Native Hawaiian or Other Pacific Islander":158.8,"Asian":142.8,"American Indian or Alaska Native":130.0,"Black":353.5},"Female":{"White":219.3,"Overall":214.3,"American Indian or Alaska Native":119.9,"Black":288.1,"More than one race":102.2,"Hispanic":172.8,"Asian":110.4}},"CO":{"Overall":{"White":256.5,"Hispanic":226.8,"Overall":252.6,"More than one race":111.3,"American Indian or Alaska Native":264.5,"Black":346.6,"Asian":126.1,"Native Hawaiian or Other Pacific Islander":268.6},"Male":{"American Indian or Alaska Native":298.8,"White":316.8,"Asian":141.8,"More than one race":145.6,"Black":426.4,"Overall":312.3,"Hispanic":283.4},"Female":{"White":204.6,"Asian":113.2,"Hispanic":178.2,"Overall":201.1,"Black":272.1,"More than one race":82.6,"American Indian or Alaska Native":231.1}},"MA":{"Overall":{"Hispanic":166.8,"More than one race":142.9,"Overall":250.8,"Asian":116.9,"Black":240.4,"American Indian or Alaska Native":116.8,"White":262.0},"Female":{"Asian":101.3,"More than one race":122.1,"Black":194.8,"White":200.1,"Overall":193.1,"Hispanic":125.8},"Male":{"White":344.3,"More than one race":161.6,"Overall":327.3,"Black":301.6,"Asian":135.4,"Hispanic":221.4}},"MI":{"Male":{"Hispanic":329.1,"More than one race":233.5,"Black":727.0,"Asian":203.2,"Overall":494.3,"American Indian or Alaska Native":365.6,"White":478.1},"Female":{"Black":432.1,"White":298.8,"Hispanic":199.6,"American Indian or Alaska Native":247.0,"More than one race":157.4,"Overall":310.0,"Asian":141.7},"Overall":{"American Indian or Alaska Native":303.0,"Overall":392.9,"Asian":169.9,"Black":556.6,"White":379.9,"Hispanic":261.2,"More than one race":191.5}},"WY":{"Male":{"American Indian or Alaska Native":543.5,"Hispanic":311.6,"White":402.6,"Overall":392.9},"Overall":{"American Indian or Alaska Native":358.2,"Hispanic":212.9,"White":312.3,"Overall":303.4},"Female":{"Overall":221.4,"White":229.1,"Hispanic":131.2}},"AL":{"Male":{"American Indian or Alaska Native":164.9,"Black":659.1,"White":567.4,"Asian":177.7,"Hispanic":151.9,"Overall":570.3},"Female":{"Black":397.3,"Hispanic":88.2,"Asian":136.2,"White":355.2,"American Indian or Alaska Native":149.6,"Overall":356.5},"Overall":{"White":451.4,"Overall":451.9,"More than one race":32.9,"Asian":155.0,"Hispanic":120.9,"Black":507.1,"American Indian or Alaska Native":157.4}},"AR":{"Female":{"Asian":173.9,"Native Hawaiian or Other Pacific Islander":905.4,"Black":410.7,"Hispanic":115.9,"Overall":344.8,"More than one race":64.0,"White":347.5},"Male":{"White":561.9,"Hispanic":181.9,"Black":624.0,"Native Hawaiian or Other Pacific Islander":514.2,"Asian":256.6,"American Indian or Alaska Native":112.6,"Overall":549.1,"More than one race":79.1},"Overall":{"More than one race":72.1,"White":446.0,"Asian":208.6,"Overall":438.2,"Black":505.1,"American Indian or Alaska Native":92.4,"Native Hawaiian or Other Pacific Islander":713.8,"Hispanic":150.2}},"DE":{"Female":{"Overall":238.0,"Asian":104.7,"Hispanic":107.3,"Black":242.1,"White":245.3},"Overall":{"Asian":129.1,"Black":313.5,"White":318.8,"Overall":307.3,"Hispanic":135.9},"Male":{"Asian":159.7,"Hispanic":164.5,"Black":410.1,"White":407.6,"Overall":392.2}},"AZ":{"Male":{"Native Hawaiian or Other Pacific Islander":499.0,"Asian":196.3,"White":362.7,"Overall":353.2,"Hispanic":299.7,"More than one race":294.9,"Black":454.7,"American Indian or Alaska Native":375.3},"Female":{"Black":302.3,"More than one race":204.3,"Hispanic":175.1,"Native Hawaiian or Other Pacific Islander":279.2,"White":227.2,"Asian":131.5,"Overall":218.9,"American Indian or Alaska Native":184.5},"Overall":{"Asian":158.6,"More than one race":246.2,"Black":375.1,"Hispanic":231.1,"White":291.9,"Native Hawaiian or Other Pacific Islander":380.3,"American Indian or Alaska Native":265.4,"Overall":282.1}},"CT":{"Female":{"White":212.8,"Asian":98.2,"Overall":210.3,"Black":254.3,"Hispanic":152.1},"Male":{"Hispanic":220.4,"Asian":144.9,"Overall":347.2,"Black":415.7,"White":356.9},"Overall":{"Black":322.0,"Hispanic":184.0,"American Indian or Alaska Native":172.1,"White":276.5,"Asian":120.1,"Overall":270.6}},"DC":{"Overall":{"Overall":356.3,"Asian":154.3,"Black":517.2,"White":162.5,"Hispanic":201.4},"Male":{"Overall":445.6,"Hispanic":252.1,"Black":691.2,"White":198.8,"Asian":205.5},"Female":{"Hispanic":161.5,"Asian":123.7,"Overall":287.9,"Black":402.2,"White":127.5}},"AK":{"Male":{"American Indian or Alaska Native":608.8,"Native Hawaiian or Other Pacific Islander":596.4,"Overall":345.3,"Hispanic":159.3,"More than one race":462.9,"White":314.2,"Asian":246.0,"Black":367.1},"Female":{"Overall":203.5,"More than one race":262.7,"American Indian or Alaska Native":323.7,"White":184.4,"Asian":115.6,"Black":299.1,"Native Hawaiian or Other Pacific Islander":475.0},"Overall":{"Black":339.9,"Native Hawaiian or Other Pacific Islander":533.1,"Asian":172.7,"Hispanic":135.5,"More than one race":346.5,"White":249.3,"Overall":272.2,"American Indian or Alaska Native":442.5}},"KY":{"Female":{"Hispanic":100.9,"White":314.1,"Black":351.7,"Overall":309.5,"Asian":117.1},"Male":{"Overall":505.9,"Asian":225.0,"Black":578.9,"White":514.9,"Hispanic":138.2},"Overall":{"Black":449.2,"Overall":398.1,"Asian":163.3,"Hispanic":119.9,"White":404.9}},"LA":{"Overall":{"Overall":427.8,"American Indian or Alaska Native":182.2,"Asian":167.7,"Black":499.3,"Hispanic":174.0,"More than one race":60.5,"White":417.9},"Female":{"Black":386.5,"Asian":135.1,"White":324.3,"Hispanic":143.4,"American Indian or Alaska Native":136.7,"Overall":333.0},"Male":{"More than one race":108.9,"White":531.3,"Black":650.6,"Overall":544.9,"Hispanic":200.9,"American Indian or Alaska Native":235.2,"Asian":203.1}},"ME":{"Overall":{"American Indian or Alaska Native":273.9,"Overall":294.1,"Asian":151.5,"Black":226.3,"White":298.6},"Female":{"White":228.8,"Overall":225.4},"Male":{"Black":270.2,"Overall":376.9,"American Indian or Alaska Native":347.4,"White":382.8}},"IN":{"Female":{"Asian":118.5,"Overall":278.8,"Hispanic":144.2,"White":281.3,"Black":335.0},"Overall":{"More than one race":36.9,"Black":437.6,"American Indian or Alaska Native":72.8,"Asian":154.6,"Overall":357.0,"White":360.8,"Hispanic":190.0},"Male":{"Hispanic":237.6,"Overall":454.8,"Asian":205.5,"Black":583.7,"White":459.7,"More than one race":54.1}},"IL":{"Male":{"White":424.6,"Asian":185.6,"Hispanic":226.6,"American Indian or Alaska Native":122.6,"Black":621.2,"Overall":417.8,"More than one race":130.7},"Overall":{"Overall":325.2,"More than one race":99.3,"Hispanic":178.5,"White":329.5,"American Indian or Alaska Native":113.9,"Asian":144.0,"Black":463.4},"Female":{"More than one race":73.4,"Hispanic":134.8,"Overall":251.1,"American Indian or Alaska Native":102.8,"White":253.1,"Asian":110.3,"Black":351.1}},"KS":{"Overall":{"Hispanic":206.6,"Black":469.6,"Asian":151.5,"American Indian or Alaska Native":488.1,"More than one race":329.1,"Overall":328.9,"White":330.3},"Female":{"Overall":255.6,"More than one race":263.8,"White":255.2,"American Indian or Alaska Native":442.2,"Hispanic":164.7,"Asian":130.8,"Black":385.6},"Male":{"American Indian or Alaska Native":549.4,"Hispanic":253.8,"More than one race":410.1,"Overall":418.6,"Black":562.7,"White":422.8,"Asian":176.8}},"MD":{"Female":{"Overall":249.5,"More than one race":43.6,"Asian":100.6,"Black":293.8,"Hispanic":105.5,"White":252.6},"Overall":{"Asian":132.1,"Black":378.1,"White":321.4,"Hispanic":140.0,"American Indian or Alaska Native":115.2,"Overall":317.6,"More than one race":49.8},"Male":{"Hispanic":179.1,"Asian":170.4,"Black":500.9,"White":405.6,"Overall":404.6,"More than one race":56.8}},"ID":{"Overall":{"Black":234.9,"Asian":114.3,"Hispanic":172.4,"White":314.6,"More than one race":75.1,"Overall":302.9,"American Indian or Alaska Native":246.2},"Male":{"Overall":372.2,"Hispanic":205.8,"American Indian or Alaska Native":252.7,"Asian":195.3,"White":386.8},"Female":{"Hispanic":140.3,"American Indian or Alaska Native":234.4,"Overall":241.4,"White":250.7}},"MO":{"Female":{"Hispanic":130.2,"American Indian or Alaska Native":116.1,"White":287.8,"Asian":150.0,"More than one race":57.7,"Black":385.8,"Overall":291.3},"Male":{"More than one race":110.6,"Black":634.0,"Hispanic":223.2,"White":481.7,"Overall":482.8,"American Indian or Alaska Native":142.7,"Asian":210.3},"Overall":{"Native Hawaiian or Other Pacific Islander":250.4,"White":375.7,"Asian":176.2,"Overall":377.7,"Black":491.9,"Hispanic":174.3,"American Indian or Alaska Native":129.1,"More than one race":82.7}},"NY":{"Overall":{"More than one race":83.4,"American Indian or Alaska Native":183.6,"Overall":332.1,"Hispanic":265.0,"White":334.9,"Black":454.8,"Asian":208.7},"Male":{"Overall":418.0,"More than one race":92.3,"White":422.0,"Hispanic":335.6,"Asian":257.8,"American Indian or Alaska Native":241.4,"Black":588.2},"Female":{"American Indian or Alaska Native":136.9,"Black":362.1,"White":264.2,"Asian":166.7,"More than one race":75.6,"Hispanic":211.7,"Overall":264.3}},"NH":{"Overall":{"Hispanic":109.0,"Overall":286.9,"Asian":74.8,"White":295.4,"Black":263.8},"Male":{"Overall":372.1,"Black":260.4,"White":384.5,"Hispanic":137.0},"Female":{"White":222.1,"Overall":216.2}},"NV":{"Male":{"Overall":496.6,"Hispanic":282.7,"American Indian or Alaska Native":450.5,"White":541.4,"Black":694.2,"More than one race":281.6,"Asian":312.1,"Native Hawaiian or Other Pacific Islander":793.1},"Overall":{"Black":555.7,"White":433.7,"Hispanic":228.8,"More than one race":223.2,"American Indian or Alaska Native":336.1,"Overall":393.1,"Asian":229.8,"Native Hawaiian or Other Pacific Islander":562.1},"Female":{"Overall":298.6,"Asian":172.6,"Native Hawaiian or Other Pacific Islander":363.9,"American Indian or Alaska Native":240.2,"Black":439.4,"More than one race":175.8,"White":328.8,"Hispanic":180.5}},"OH":{"Overall":{"More than one race":48.8,"Hispanic":181.7,"Asian":151.2,"Overall":380.8,"Black":465.5,"White":380.4,"American Indian or Alaska Native":129.9},"Female":{"White":297.6,"American Indian or Alaska Native":103.4,"More than one race":42.1,"Hispanic":133.5,"Asian":119.9,"Overall":299.6,"Black":373.6},"Male":{"Hispanic":236.1,"American Indian or Alaska Native":159.5,"More than one race":57.4,"Black":587.7,"Overall":482.8,"Asian":189.8,"White":483.7}},"VA":{"Male":{"Overall":381.7,"Asian":165.9,"Hispanic":158.9,"American Indian or Alaska Native":144.7,"White":387.3,"Black":495.7,"More than one race":98.8},"Overall":{"Asian":130.8,"Black":385.9,"American Indian or Alaska Native":140.5,"Hispanic":128.6,"Native Hawaiian or Other Pacific Islander":276.7,"Overall":301.8,"More than one race":83.6,"White":306.1},"Female":{"Hispanic":104.3,"Overall":236.9,"More than one race":72.1,"White":238.4,"Asian":103.2,"Black":304.4,"American Indian or Alaska Native":138.1}},"MN":{"Male":{"Hispanic":139.0,"White":297.8,"More than one race":164.0,"Black":274.1,"American Indian or Alaska Native":469.8,"Overall":295.5,"Asian":156.9},"Overall":{"Hispanic":116.3,"Overall":231.4,"Asian":135.7,"Black":237.9,"White":232.5,"American Indian or Alaska Native":340.8,"More than one race":109.4},"Female":{"Hispanic":92.2,"More than one race":67.4,"American Indian or Alaska Native":240.4,"Overall":179.8,"Asian":117.8,"Black":201.6,"White":180.3}},"NM":{"Overall":{"Hispanic":272.1,"Asian":163.9,"Black":416.4,"Overall":302.2,"White":329.6,"More than one race":113.4,"American Indian or Alaska Native":238.8},"Male":{"White":411.2,"Overall":384.4,"American Indian or Alaska Native":364.6,"Hispanic":344.7,"Black":493.7,"More than one race":142.7,"Asian":261.5},"Female":{"American Indian or Alaska Native":150.4,"Overall":231.0,"Asian":101.6,"Hispanic":209.9,"White":256.5,"Black":322.3}},"MS":{"Male":{"Overall":596.8,"White":573.7,"American Indian or Alaska Native":414.5,"Asian":333.3,"Black":677.8,"Hispanic":180.3},"Female":{"Hispanic":152.7,"American Indian or Alaska Native":227.4,"White":350.7,"Asian":167.6,"Black":402.5,"Overall":364.4},"Overall":{"Overall":467.8,"American Indian or Alaska Native":315.9,"Black":518.5,"White":451.9,"Hispanic":168.6,"Asian":237.3}},"NC":{"Overall":{"Black":366.8,"Hispanic":132.2,"More than one race":53.8,"White":308.6,"American Indian or Alaska Native":331.4,"Asian":152.6,"Overall":310.8},"Male":{"Asian":194.2,"Overall":398.5,"Hispanic":162.6,"American Indian or Alaska Native":431.7,"More than one race":66.0,"Black":483.5,"White":394.7},"Female":{"Hispanic":103.3,"White":238.4,"Asian":118.8,"Overall":241.2,"More than one race":42.5,"Black":284.7,"American Indian or Alaska Native":254.3}},"MT":{"Female":{"Overall":241.9,"More than one race":158.5,"White":238.1,"American Indian or Alaska Native":410.7,"Hispanic":166.7},"Overall":{"American Indian or Alaska Native":529.0,"Hispanic":197.5,"More than one race":170.9,"Black":469.2,"Overall":319.7,"White":315.8},"Male":{"More than one race":183.0,"Overall":405.5,"American Indian or Alaska Native":664.0,"White":401.2,"Hispanic":231.2}},"NJ":{"Male":{"Black":511.0,"Overall":394.9,"White":423.9,"American Indian or Alaska Native":206.7,"Asian":181.7,"More than one race":123.6,"Hispanic":248.5},"Female":{"Asian":112.0,"Hispanic":156.7,"Black":314.5,"White":260.6,"More than one race":72.4,"Overall":246.8},"Overall":{"More than one race":93.2,"Asian":144.2,"American Indian or Alaska Native":144.0,"Overall":311.7,"White":332.4,"Hispanic":198.0,"Black":395.2}},"NE":{"Female":{"Overall":230.0,"Asian":126.0,"White":233.7,"Black":269.7,"Hispanic":107.2,"American Indian or Alaska Native":292.4},"Male":{"Black":322.0,"Overall":361.4,"Asian":120.1,"American Indian or Alaska Native":471.3,"White":372.3,"Hispanic":176.9},"Overall":{"American Indian or Alaska Native":371.8,"Hispanic":142.2,"Overall":289.9,"Asian":125.5,"White":296.5,"Black":302.2}},"ND":{"Female":{"American Indian or Alaska Native":452.7,"Overall":213.2,"White":206.2},"Overall":{"White":278.0,"American Indian or Alaska Native":651.0,"Hispanic":148.2,"Overall":288.3,"More than one race":259.8},"Male":{"Overall":374.2,"American Indian or Alaska Native":898.4,"White":360.8}},"OR":{"Male":{"Hispanic":169.8,"American Indian or Alaska Native":281.2,"Black":397.5,"Overall":343.0,"Asian":164.8,"White":358.9,"Native Hawaiian or Other Pacific Islander":423.4,"More than one race":158.6},"Overall":{"White":278.6,"Black":334.7,"American Indian or Alaska Native":241.3,"Asian":126.9,"More than one race":130.4,"Overall":267.3,"Hispanic":148.1,"Native Hawaiian or Other Pacific Islander":332.4},"Female":{"Overall":204.3,"More than one race":109.0,"Asian":99.0,"Native Hawaiian or Other Pacific Islander":245.6,"Hispanic":125.9,"Black":268.3,"American Indian or Alaska Native":204.1,"White":211.7}},"TN":{"Male":{"American Indian or Alaska Native":85.6,"Hispanic":187.3,"White":521.7,"Asian":211.4,"More than one race":67.8,"Overall":523.3,"Black":649.7},"Overall":{"White":412.9,"More than one race":62.1,"Black":477.3,"Hispanic":148.4,"Asian":166.1,"Overall":411.2,"American Indian or Alaska Native":85.8},"Female":{"Overall":319.2,"Asian":133.5,"White":322.2,"Black":353.9,"More than one race":53.2,"Hispanic":108.9}},"OK":{"Female":{"Asian":180.8,"Black":449.4,"American Indian or Alaska Native":372.1,"Overall":376.9,"More than one race":291.8,"White":383.8,"Hispanic":203.5},"Overall":{"Overall":477.7,"Native Hawaiian or Other Pacific Islander":484.0,"Black":592.8,"Asian":212.8,"American Indian or Alaska Native":509.5,"White":483.5,"Hispanic":251.2,"More than one race":380.4},"Male":{"American Indian or Alaska Native":679.8,"Hispanic":300.0,"Overall":596.7,"Black":767.5,"More than one race":494.8,"Asian":261.3,"White":600.8}},"SC":{"Male":{"White":419.1,"Black":521.9,"Overall":430.7,"Asian":197.1,"Hispanic":187.0,"American Indian or Alaska Native":166.0},"Female":{"American Indian or Alaska Native":124.2,"Black":323.0,"Hispanic":118.1,"White":250.0,"Overall":261.5,"Asian":99.7},"Overall":{"Hispanic":151.7,"White":327.0,"Asian":141.9,"Overall":337.3,"More than one race":54.3,"Black":406.9,"American Indian or Alaska Native":148.2}},"SD":{"Female":{"American Indian or Alaska Native":336.8,"White":208.2,"Overall":214.4},"Overall":{"Hispanic":106.9,"White":293.7,"More than one race":174.1,"Black":299.9,"American Indian or Alaska Native":470.9,"Overall":300.7},"Male":{"American Indian or Alaska Native":653.5,"Black":382.4,"Overall":400.4,"White":392.1}},"WV":{"Overall":{"Asian":188.0,"Black":409.8,"Hispanic":106.2,"White":405.9,"Overall":398.4},"Male":{"Hispanic":147.3,"Overall":493.3,"White":501.2,"Black":555.2},"Female":{"White":323.8,"Asian":175.1,"Overall":316.5,"Black":281.8}},"TX":{"Male":{"More than one race":64.1,"White":458.1,"Black":554.4,"Hispanic":340.6,"Asian":188.8,"Native Hawaiian or Other Pacific Islander":458.6,"American Indian or Alaska Native":115.8,"Overall":423.7},"Overall":{"Native Hawaiian or Other Pacific Islander":376.2,"More than one race":57.1,"Asian":146.5,"White":361.5,"American Indian or Alaska Native":108.7,"Hispanic":267.4,"Overall":334.5,"Black":437.5},"Female":{"Overall":260.2,"American Indian or Alaska Native":99.3,"Hispanic":206.9,"Native Hawaiian or Other Pacific Islander":301.6,"White":279.6,"Asian":110.6,"Black":349.0,"More than one race":50.1}},"UT":{"Female":{"Hispanic":145.1,"Asian":97.6,"Overall":257.8,"White":269.6,"Native Hawaiian or Other Pacific Islander":350.2,"Black":242.7,"American Indian or Alaska Native":199.8},"Male":{"Overall":347.4,"Hispanic":222.1,"Asian":168.0,"American Indian or Alaska Native":351.7,"White":356.6,"Native Hawaiian or Other Pacific Islander":582.0,"Black":368.4,"More than one race":199.2},"Overall":{"More than one race":139.9,"Black":315.0,"Asian":127.3,"American Indian or Alaska Native":263.5,"Hispanic":180.8,"Native Hawaiian or Other Pacific Islander":463.8,"Overall":300.1,"White":310.9}},"WI":{"Overall":{"Asian":205.1,"White":315.0,"American Indian or Alaska Native":354.4,"Hispanic":187.6,"More than one race":81.3,"Overall":318.4,"Black":477.2},"Female":{"American Indian or Alaska Native":245.7,"Black":394.9,"More than one race":72.2,"Overall":247.1,"Asian":175.3,"White":242.8,"Hispanic":154.3},"Male":{"Black":579.8,"More than one race":90.3,"American Indian or Alaska Native":491.5,"White":403.0,"Asian":242.3,"Overall":405.2,"Hispanic":219.9}},"WA":{"Male":{"Black":451.3,"Native Hawaiian or Other Pacific Islander":542.3,"Asian":181.4,"Overall":343.8,"More than one race":210.5,"White":357.9,"Hispanic":224.1,"American Indian or Alaska Native":443.5},"Overall":{"Native Hawaiian or Other Pacific Islander":405.8,"American Indian or Alaska Native":375.3,"More than one race":171.4,"White":281.5,"Overall":269.8,"Asian":140.5,"Hispanic":179.3,"Black":356.2},"Female":{"Black":266.2,"Native Hawaiian or Other Pacific Islander":280.4,"Hispanic":137.8,"American Indian or Alaska Native":312.8,"White":216.5,"Overall":207.4,"More than one race":138.1,"Asian":111.6}},"VT":{"Female":{"White":252.0,"Overall":246.9},"Overall":{"Black":327.1,"White":327.2,"Overall":320.8},"Male":{"Overall":410.2,"White":418.6}}},"names":{"AK":"Alaska","AL":"Alabama","AR":"Arkansas","AZ":"Arizona","CA":"California","CO":"Colorado","CT":"Connecticut","DC":"District of Columbia","DE":"Delaware","FL":"Florida","GA":"Georgia","HI":"Hawaii","IA":"Iowa","ID":"Idaho","IL":"Illinois","IN":"Indiana","KS":"Kansas","KY":"Kentucky","LA":"Louisiana","MA":"Massachusetts","MD":"Maryland","ME":"Maine","MI":"Michigan","MN":"Minnesota","MO":"Missouri","MS":"Mississippi","MT":"Montana","NC":"North Carolina","ND":"North Dakota","NE":"Nebraska","NH":"New Hampshire","NJ":"New Jersey","NM":"New Mexico","NV":"Nevada","NY":"New York","OH":"Ohio","OK":"Oklahoma","OR":"Oregon","PA":"Pennsylvania","RI":"Rhode Island","SC":"South Carolina","SD":"South Dakota","TN":"Tennessee","TX":"Texas","UT":"Utah","VA":"Virginia","VT":"Vermont","WA":"Washington","WI":"Wisconsin","WV":"West Virginia","WY":"Wyoming"},"nation":{"Female":{"White":260.1,"Overall":253.6,"More than one race":110.9,"Hispanic":178.3,"Native Hawaiian or Other Pacific Islander":259.6,"Asian":127.8,"American Indian or Alaska Native":218.5,"Black":339.2},"Overall":{"Hispanic":229.7,"American Indian or Alaska Native":287.5,"Asian":165.1,"Black":430.8,"Native Hawaiian or Other Pacific Islander":336.7,"White":335.4,"Overall":325.7,"More than one race":143.0},"Male":{"More than one race":181.0,"Native Hawaiian or Other Pacific Islander":417.5,"Hispanic":292.3,"Overall":413.3,"Black":553.9,"White":425.2,"American Indian or Alaska Native":367.5,"Asian":212.2}},"suppressed":44362,"rows":78792};
+const TILES = {AK:[0,0],ME:[0,11],VT:[1,10],NH:[1,11],WA:[2,1],ID:[2,2],MT:[2,3],ND:[2,4],MN:[2,5],IL:[2,6],WI:[2,7],MI:[2,8],NY:[2,9],RI:[2,10],MA:[2,11],
+OR:[3,1],NV:[3,2],WY:[3,3],SD:[3,4],IA:[3,5],IN:[3,6],OH:[3,7],PA:[3,8],NJ:[3,9],CT:[3,10],CA:[4,1],UT:[4,2],CO:[4,3],NE:[4,4],MO:[4,5],KY:[4,6],WV:[4,7],VA:[4,8],MD:[4,9],DE:[4,10],
+AZ:[5,2],NM:[5,3],KS:[5,4],AR:[5,5],TN:[5,6],NC:[5,7],SC:[5,8],DC:[5,9],OK:[6,4],LA:[6,5],MS:[6,6],AL:[6,7],GA:[6,8],HI:[7,0],TX:[7,4],FL:[7,8]};
+const RAMP = ["#fff1c9","#fdd58b","#f9b15e","#f2873f","#e05a2f","#bb3626","#87201d"];
+const RACES = ["Overall","Black","White","Hispanic","Asian","American Indian or Alaska Native","Native Hawaiian or Other Pacific Islander","More than one race"];
+const SHORT = {"American Indian or Alaska Native":"American Indian / Alaska Native","Native Hawaiian or Other Pacific Islander":"Native Hawaiian / Pacific Islander"};
+let sex = "Overall", race = "Overall";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const name = s => D.names[s] || s;
+const val = (s, sx = sex, r = race) => D.states[s]?.[sx]?.[r];
+const fmt = v => v == null ? "Suppressed" : Math.round(v).toLocaleString();
+const probe = document.createElement("span"); probe.style.display = "none"; document.body.appendChild(probe);
+const css = v => { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; };
+
+$("sexseg").innerHTML = ["Overall","Male","Female"].map(s => `<button type="button" data-s="${s}" aria-pressed="${s===sex}">${s}</button>`).join("");
+$("race").innerHTML = RACES.map(r => `<option value="${esc(r)}">${esc(r === "Overall" ? "All races/ethnicities" : (SHORT[r]||r))}</option>`).join("");
+$("lbar").style.background = `linear-gradient(90deg,${RAMP.join(",")})`;
+
+function scale(vals){ const lo = Math.min(...vals), hi = Math.max(...vals);
+  return v => { if (v == null) return css("--empty"); const t = hi === lo ? .5 : (v - lo) / (hi - lo);
+    return RAMP[Math.min(RAMP.length - 1, Math.floor(t * RAMP.length))]; }; }
+function current(){ return Object.keys(TILES).map(s => ({s, v: val(s)})).filter(d => d.v != null).sort((a,b) => b.v - a.v); }
+
+const tip = $("tip");
+function showTip(e, html){ tip.innerHTML = html; tip.style.opacity = 1;
+  const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8), y = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 8);
+  tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hideTip(){ tip.style.opacity = 0; }
+function bindTips(svg, fn){
+  svg.querySelectorAll("[data-s]").forEach(el => {
+    const h = e => showTip(e.clientX ? e : {clientX: el.getBoundingClientRect().right, clientY: el.getBoundingClientRect().top}, fn(el.dataset.s));
+    el.addEventListener("pointermove", h); el.addEventListener("focus", h);
+    el.addEventListener("pointerleave", hideTip); el.addEventListener("blur", hideTip);
+  });
+}
+function stateTip(s){
+  const m = val(s,"Male"), f = val(s,"Female"), o = val(s);
+  return `<strong>${fmt(o)}</strong> per 100,000<br><span style="color:var(--ink2)">${esc(name(s))}${race!=="Overall" ? ", " + esc(SHORT[race]||race) : ""}${sex!=="Overall" ? ", " + sex.toLowerCase() : ""}</span>` +
+    `<br><span class="k" style="background:var(--male)"></span>Male ${fmt(m)}<br><span class="k" style="background:var(--fem)"></span>Female ${fmt(f)}`;
+}
+
+function drawMap(){
+  const box = $("map"), svg = box.querySelector("svg"), W = box.clientWidth, H = box.clientHeight;
+  const cur = current(), col = scale(cur.map(d => d.v)), cell = Math.min(W / 12, H / 8.4), g = cell * .06, small = cell < 44;
+  $("lmin").textContent = cur.length ? Math.round(cur[cur.length-1].v) : ""; $("lmax").textContent = cur.length ? Math.round(cur[0].v) : "";
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = Object.entries(TILES).map(([s,[r,c]]) => {
+    const v = val(s), fill = col(v), dark = v != null && RAMP.indexOf(fill) >= 4, x = c * cell, y = r * cell, ink = v == null ? css("--ink") : (dark ? "#ffffff" : "#17302a"), ink2 = v == null ? css("--ink2") : (dark ? "#ffffff" : "#4a3a2a");
+    return `<g data-s="${s}" tabindex="0" role="img" aria-label="${esc(name(s))}: ${fmt(v)}" style="cursor:default">
+      <rect x="${x+g}" y="${y+g}" width="${cell-2*g}" height="${cell-2*g}" rx="${cell*.08}" fill="${fill}"/>
+      <text x="${x+cell/2}" y="${y+cell*(small?.58:.46)}" text-anchor="middle" font-size="${cell*.24}" font-weight="700" fill="${ink}">${s}</text>
+      ${small ? "" : `<text x="${x+cell/2}" y="${y+cell*.74}" text-anchor="middle" font-size="${cell*.19}" fill="${ink2}">${v==null?"n/a":Math.round(v)}</text>`}</g>`;
+  }).join("");
+  bindTips(svg, stateTip);
+}
+
+function drawRank(){
+  const box = $("rank"), svg = box.querySelector("svg"), W = box.clientWidth, cur = current();
+  if (W < 120) return;
+  const rowH = 14.5, top = 8, H = top + cur.length * rowH + 30; box.style.height = H + "px";
+  const lx = 38, rx = W - 40, lo = 0, hi = Math.ceil((cur[0]?.v || 100) / 100) * 100, X = v => lx + (v - lo) / (hi - lo) * (rx - lx);
+  const ticks = []; for (let t = 0; t <= hi; t += hi > 600 ? 200 : 100) ticks.push(t);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = ticks.map(t => `<line x1="${X(t)}" x2="${X(t)}" y1="${top}" y2="${H-24}" stroke="${css("--line")}"/><text x="${X(t)}" y="${H-8}" font-size="11" text-anchor="middle" fill="${css("--ink2")}">${t}</text>`).join("") +
+    cur.map((d,i) => { const y = top + i*rowH + rowH/2;
+      return `<g data-s="${d.s}" tabindex="0"><rect x="0" y="${y-rowH/2}" width="${W}" height="${rowH}" fill="transparent"/>
+      <text x="${lx-8}" y="${y+4}" font-size="11" text-anchor="end" fill="${css("--ink")}">${d.s}</text>
+      <line x1="${lx}" x2="${X(d.v)}" y1="${y}" y2="${y}" stroke="${css("--line")}" stroke-width="2"/>
+      <circle cx="${X(d.v)}" cy="${y}" r="4.5" fill="${css("--accent")}" stroke="${css("--card")}" stroke-width="1.5"/>
+      ${i < 5 || i >= cur.length - 3 ? `<text x="${X(d.v)+9}" y="${y+4}" font-size="11" fill="${css("--ink")}">${Math.round(d.v)}</text>` : ""}</g>`; }).join("");
+  $("rankt").textContent = `${cur.length === 51 ? "All 50 states and DC" : cur.length + " states with reportable data"}, highest to lowest. Hover or tab to a state for values.`;
+  bindTips(svg, stateTip);
+}
+
+function drawSex(){
+  const box = $("sex"), svg = box.querySelector("svg"), W = box.clientWidth, H = box.clientHeight;
+  if (W < 120) return;
+  const rows = Object.keys(TILES).map(s => ({s, m: val(s,"Male"), f: val(s,"Female"), o: val(s,"Overall")})).filter(d => d.m != null && d.f != null)
+    .sort((a,b) => b.o - a.o).slice(0, 12);
+  const l = 36, r = 10, t = 28, b = 34, n = rows.length || 1, band = (W - l - r) / n, bw = Math.min(26, band * .36);
+  const hi = Math.ceil(Math.max(1, ...rows.map(d => d.m)) / 100) * 100, Y = v => H - b - v / hi * (H - t - b);
+  const ticks = []; for (let v = 0; v <= hi; v += hi > 600 ? 200 : 100) ticks.push(v);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const bar = (x, v, c) => { const y = Y(v), h = H - b - y, rr = Math.min(4, bw/2);
+    return `<path d="M${x},${H-b} V${y+rr} Q${x},${y} ${x+rr},${y} H${x+bw-rr} Q${x+bw},${y} ${x+bw},${y+rr} V${H-b} Z" fill="${c}"/>`; };
+  svg.innerHTML = `<g font-size="12" fill="${css("--ink")}"><rect x="${l}" y="4" width="10" height="10" rx="2" fill="${css("--male")}"/><text x="${l+16}" y="13">Male</text>
+    <rect x="${l+70}" y="4" width="10" height="10" rx="2" fill="${css("--fem")}"/><text x="${l+86}" y="13">Female</text></g>` +
+    ticks.map(v => `<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${css("--line")}"/><text x="${l-6}" y="${Y(v)+4}" font-size="11" text-anchor="end" fill="${css("--ink2")}">${v}</text>`).join("") +
+    rows.map((d,i) => { const cx = l + band*i + band/2;
+      return `<g data-s="${d.s}" tabindex="0"><rect x="${cx-band/2}" y="${t}" width="${band}" height="${H-t-b}" fill="transparent"/>
+        ${bar(cx-bw-1, d.m, css("--male"))}${bar(cx+1, d.f, css("--fem"))}
+        <text x="${cx}" y="${H-b+16}" font-size="11" text-anchor="middle" fill="${css("--ink")}">${d.s}</text></g>`; }).join("");
+  const all = Object.keys(TILES).map(s => [val(s,"Male"), val(s,"Female")]).filter(([m,f]) => m != null && f != null);
+  const higher = all.filter(([m,f]) => m > f).length, ratio = all.reduce((a,[m,f]) => a + m/f, 0) / (all.length || 1);
+  $("sext").textContent = all.length ? `${race === "Overall" ? "All races/ethnicities" : (SHORT[race]||race)}: the male rate is higher in ${higher === all.length ? "every one of the " + all.length : higher + " of " + all.length} states with data, ${ratio.toFixed(2)}x the female rate on average. The sex control does not apply to this chart.` : "Not enough reportable data for this group.";
+  bindTips(svg, stateTip);
+}
+
+function drawKpis(){
+  const cur = current(), nat = D.nation?.[sex]?.[race];
+  const hi = cur[0], lo = cur[cur.length - 1];
+  const k = (big, small) => `<div class="kpi"><b>${big}</b><span>${small}</span></div>`;
+  $("kpis").innerHTML = cur.length ? k(fmt(nat), "U.S. rate per 100,000") + k(fmt(hi.v), `Highest: ${esc(name(hi.s))}`) + k(fmt(lo.v), `Lowest: ${esc(name(lo.s))}`) + k((hi.v/lo.v).toFixed(1) + "x", "Gap, highest vs. lowest state")
+    : k("n/a", "Not enough reportable data");
+  $("mapt").textContent = `Death rate by state: ${race === "Overall" ? "all races/ethnicities" : (SHORT[race]||race)}, ${sex === "Overall" ? "both sexes" : sex.toLowerCase()}`;
+}
+
+function drawTable(){
+  const rows = Object.keys(TILES).sort((a,b) => name(a).localeCompare(name(b)));
+  $("tbl").innerHTML = `<thead><tr><th>State</th><th class="n">Overall</th><th class="n">Male</th><th class="n">Female</th></tr></thead><tbody>` +
+    rows.map(s => `<tr><td>${esc(name(s))}</td><td class="n">${fmt(val(s,"Overall"))}</td><td class="n">${fmt(val(s,"Male"))}</td><td class="n">${fmt(val(s,"Female"))}</td></tr>`).join("") + "</tbody>";
+}
+
+function render(){ drawKpis(); drawMap(); drawRank(); drawSex(); drawTable(); }
+$("sexseg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; sex = b.dataset.s;
+  document.querySelectorAll("#sexseg button").forEach(x => x.setAttribute("aria-pressed", x === b)); render(); });
+$("race").addEventListener("change", e => { race = e.target.value; render(); });
+const ro = new ResizeObserver(() => render()); ro.observe($("map")); ro.observe($("sex"));
+const mo = new MutationObserver(() => render()); mo.observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+render();
+}
+</script>
+</body>
+</html>
